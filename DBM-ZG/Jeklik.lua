@@ -54,7 +54,7 @@ function mod:SPELL_AURA_APPLIED(args)
 end
 
 function mod:SPELL_AURA_REMOVED(args)
-	if args.spellID == 23952 and args:IsDestTypePlayer() then
+	if args.spellId == 23952 and args:IsDestTypePlayer() then
 		timerPain:Stop(args.destName)
 	end
 end

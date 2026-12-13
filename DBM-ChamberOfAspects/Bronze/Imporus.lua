@@ -13,7 +13,8 @@ mod:SetUsedIcons(8)
 mod:RegisterEventsInCombat(
 	"SPELL_CAST_START 316523 316526 312197 312194",
 	"SPELL_CAST_SUCCESS 316519 316520 316523 316526 312199",
-	"SPELL_AURA_APPLIED 312199 316508"
+	"SPELL_AURA_APPLIED 312199 316508",
+	"SPELL_AURA_APPLIED_DOSE 316508"
 	-- "SPELL_AURA_REMOVED"
 )
 
@@ -24,6 +25,7 @@ local warnTemporalBeat = mod:NewStackAnnounce(316508, 5, nil, "Tank")
 
 local specWarnnBurningTimeSoon = mod:NewSpecialWarningSoon(316526, nil, nil, nil, 1, 2)
 local specWarnnRezonansSoon    = mod:NewSpecialWarningSoon(316523, nil, nil, nil, 4, 2)
+local specWarnTemporalStack    = mod:NewSpecialWarningStack(316508, "Tank", 8, nil, nil, 1, 2)
 local specWarnTemporalBeat     = mod:NewSpecialWarningTaunt(316508, "Tank", nil, nil, 1, 2)
 
 local RezonansCast    = mod:NewCastTimer(3, 316523, nil, nil, nil, 2)
@@ -92,7 +94,7 @@ function mod:SPELL_CAST_START(args)
 		RezonansCD:Start()
 		specWarnnRezonansSoon:Schedule(43)
 	elseif args:IsSpellID(312197) then
-		if self:IsTank() and not DBM:UnitDebuff("player", args.spellID) then
+		if self:IsTank() and not DBM:UnitDebuff("player", args.spellId) then
 			specWarnTemporalBeat:Show(args.destName)
 			specWarnTemporalBeat:Play("tauntboss")
 		end
@@ -101,7 +103,7 @@ function mod:SPELL_CAST_START(args)
 		RezonansCDOb:Start()
 		specWarnnRezonansSoon:Schedule(25)
 	elseif args:IsSpellID(312194) then
-		if self:IsTank() and not DBM:UnitDebuff("player", args.spellID) then
+		if self:IsTank() and not DBM:UnitDebuff("player", args.spellId) then
 			specWarnTemporalBeat:Show(args.destName)
 			specWarnTemporalBeat:Play("tauntboss")
 		end
@@ -118,10 +120,10 @@ function mod:SPELL_AURA_APPLIED(args)
 		IadCD:Start()
 	elseif args:IsSpellID(316508) then
 		local amount = args.amount or 1
-		if amount >= 8 and args:IsTank() then
+		if amount >= 8 and self:IsTank() then
 			if args:IsPlayer() then
-				specWarnTemporalBeat:Show(amount)
-				specWarnTemporalBeat:Play("stackhigh")
+				specWarnTemporalStack:Show(amount)
+				specWarnTemporalStack:Play("stackhigh")
 			else
 				if not UnitIsDeadOrGhost("player") and not DBM:UnitDebuff("player", args.spellId) then
 					specWarnTemporalBeat:Show(args.destName)
@@ -134,6 +136,8 @@ function mod:SPELL_AURA_APPLIED(args)
 		TemporalBeatStack:Start()
 	end
 end
+
+mod.SPELL_AURA_APPLIED_DOSE = mod.SPELL_AURA_APPLIED
 
 function mod:SPELL_CAST_SUCCESS(args)
 	if args:IsSpellID(316519,316520) then

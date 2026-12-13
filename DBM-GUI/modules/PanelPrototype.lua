@@ -485,11 +485,12 @@ do
 			end)
 		end
 		if dbtvar then
+			local timers = self.timerOptions or DBT
 			button:SetScript("OnShow", function(self)
-				self:SetChecked(DBT.Options[dbtvar])
+				self:SetChecked(timers.Options[dbtvar])
 			end)
 			button:SetScript("OnClick", function()
-				DBT:SetOption(dbtvar, not DBT.Options[dbtvar])
+				timers:SetOption(dbtvar, not timers.Options[dbtvar])
 			end)
 		end
 		if globalvar and _G[globalvar] ~= nil then

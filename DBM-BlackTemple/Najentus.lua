@@ -114,7 +114,7 @@ end
 function mod:SPELL_CAST_SUCCESS(args)
 	if args:IsSpellID(vodyanoe_proklyatie.spellId) then
 		vodyanoe_proklyatie:Start()
-		specWarnCurse:Show(args.SpellName)
+		specWarnCurse:Show(args.spellName)
 	elseif args:IsSpellID(pronzayous_ship.spellId) and self:AntiSpam(3, 1) then
 		pronzayous_ship:Start()
 	end

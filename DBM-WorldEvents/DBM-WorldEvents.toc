@@ -4,8 +4,8 @@
 ## Title-ruRU:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0Игровые события|r
 ## LoadOnDemand: 1
 ## Dependencies: DBM-Core
-## SavedVariables: DBMWorldEvent_AllSavedVars
-## SavedVariablesPerCharacter: DBMWorldEvent_SavedStats
+## SavedVariables: DBMWorldEvents_AllSavedVars, DBMWorldEvent_AllSavedVars
+## SavedVariablesPerCharacter: DBMWorldEvents_SavedStats, DBMWorldEvent_SavedStats
 ## X-DBM-Mod: 1
 ## X-DBM-Mod-Type: OTHER
 ## X-DBM-Mod-Category: WOTLK

@@ -105,8 +105,8 @@ end
 
 -- do
 local lastVoid = 0
-function mod:SPELL_PERIODIC_DAMAGE(args)
-	if args:IsSpellID(30533) and args:IsPlayer() and GetTime() - lastVoid > 2 then
+function mod:SPELL_PERIODIC_DAMAGE(_, _, _, destGUID, _, _, spellId)
+	if spellId == 30533 and destGUID == UnitGUID("player") and GetTime() - lastVoid > 2 then
 		specWarnVoid:Show()
 		lastVoid = GetTime()
 	end

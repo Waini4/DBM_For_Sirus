@@ -25,7 +25,6 @@ end)
 
 local applyProfileArea		= profilePanel:CreateArea(L.Area_ApplyProfile)
 local applyProfile			= applyProfileArea:CreateDropdown(L.SelectProfileToApply, profileDropdown, nil, nil, function(value)
-	DBM_UsedProfile = value
 	DBM:ApplyProfile(value)
 	Refresh()
 end)
@@ -68,7 +67,6 @@ dualProfile:SetChecked(DBM_UseDualProfile)
 dualProfileArea:CreateCheckButton(L.PerCharacterSettings, true, nil, "PerCharacterSettings")
 
 local function actuallyImport(importTable)
-	DBM.Options = importTable.DBM -- Cached options
 	DBM_AllSavedOptions[_G["DBM_UsedProfile"]] = importTable.DBM
 	DBT_AllPersistentOptions[_G["DBM_UsedProfile"]] = importTable.DBT
 	DBM_MinimapIcon = importTable.minimap
@@ -77,7 +75,7 @@ local function actuallyImport(importTable)
 	else
 		LibStub("LibDBIcon-1.0"):Show("DBM")
 	end
-	DBT:SetOption("Skin", DBT.Options.Skin) -- Forces a hard update on bars.
+	DBM:ApplyProfile(DBM_UsedProfile)
 	DBM:AddMsg("Profile imported.")
 end
 
@@ -106,10 +104,15 @@ local localeTable = {
 }
 local importProfile = importExportProfilesArea:CreateButton(L.ButtonImportProfile, 120, 20, function()
 	DBM_GUI:CreateImportProfile(function(importTable)
+		if type(importTable.DBM) ~= "table" or type(importTable.DBT) ~= "table" or type(importTable.DBT.DBM) ~= "table"
+			or (importTable.DBT.DBMST ~= nil and type(importTable.DBT.DBMST) ~= "table") or type(importTable.minimap) ~= "table" then
+			DBM:AddMsg("Invalid DBM profile.")
+			return false
+		end
 		local errors = {}
 		-- Check if voice pack missing
 		local activeVP = importTable.DBM.ChosenVoicePack2
-		if activeVP ~= "None" then
+		if activeVP and activeVP ~= "None" then
 			if not DBM.VoiceVersions[activeVP] or (DBM.VoiceVersions[activeVP] and DBM.VoiceVersions[activeVP] == 0) then
 				if activeVP ~= "VEM" then
 					DBM:AddMsg(L.ImportVoiceMissing:format(activeVP))

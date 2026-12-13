@@ -189,7 +189,7 @@ function mod:SPELL_CAST_SUCCESS(args)
 	elseif args.spellId == 373796 then
 		timerCold:Start()
 		timerColdCast:Start()
-		specWarnCold:Show(args.SourceName)
+		specWarnCold:Show(args.sourceName)
 	elseif args.spellId == 373804 then
 		timerNextBlood:Start()
 	elseif args.spellId == 373791 then

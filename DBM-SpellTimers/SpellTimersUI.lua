@@ -113,9 +113,21 @@ local settings = default_settings
 local SpellBars
 local SpellBarIndex = {}
 local SpellIDIndex = {}
+local myportals = {}
+
+local function updatePortalList()
+	local faction = UnitFactionGroup("player")
+	if faction == "Alliance" then
+		myportals = settings.portal_alliance
+	elseif faction == "Renegade" then
+		myportals = settings.portal_renegade
+	else
+		myportals = settings.portal_horde
+	end
+end
 
 local function rebuildSpellIDIndex()
-	SpellIDIndex = {}
+	table.wipe(SpellIDIndex)
 	for k, v in pairs(settings.spells) do
 		if v.spell then
 			SpellIDIndex[v.spell] = k
@@ -157,6 +169,7 @@ local function creategui()
 	local BarSetupPanel = DBM_GUI.SpellTimersMainTab:CreateNewPanel(LGUI.Panel_Appearance, "option")
 
 	local BarSetup = BarSetupPanel:CreateArea(LGUI.AreaTitle_BarSetup)
+	BarSetup.timerOptions = DBTST
 	local movemebutton = BarSetup:CreateButton(LGUI.MoveMe, 100, 16)
 	movemebutton:SetPoint("TOPRIGHT", BarSetup.frame, "TOPRIGHT", -2, -4)
 	movemebutton:SetNormalFontObject(GameFontNormalSmall)
@@ -417,6 +430,7 @@ local function creategui()
 	}
 
 	local BarSetupSmall = BarSetupPanel:CreateArea(L.AreaTitle_BarSetup1)
+	BarSetupSmall.timerOptions = DBTST
 
 	local smalldummybar = DBTST:CreateDummyBar(nil, nil, L.Recovery)
 	smalldummybar.frame:SetParent(BarSetupSmall.frame)
@@ -490,6 +504,7 @@ local function creategui()
 	end)
 
 	local BarSetupHuge = BarSetupPanel:CreateArea(LGUI.AreaTitle_BarSetupHuge)
+	BarSetupHuge.timerOptions = DBTST
 
 	BarSetupHuge:CreateCheckButton(LGUI.EnableHugeBar, true, nil, nil, "HugeBarsEnabled")
 
@@ -1011,13 +1026,12 @@ local function creategui()
 	local generalarea = changeoptions:CreateArea(L.AreaGeneral)
 	local auraarea = changeoptions:CreateArea(L.AreaAuras)
 
+	local rows = {}
 	local function regenerate()
-		-- FIXME here we can reuse the frames to save some memory (if the player deletes entries)
-		for i = select("#", auraarea.frame:GetChildren()), 1, -1 do
-			local v = select(i, auraarea.frame:GetChildren())
-			v:Hide()
-			v:SetParent(UIParent)
-			v:ClearAllPoints()
+		for _, row in ipairs(rows) do
+			for _, control in ipairs(row) do
+				control:Hide()
+			end
 		end
 		auraarea.frame:SetHeight(20)
 		CurCount = 0
@@ -1064,6 +1078,8 @@ local function creategui()
 					v.enabled = true
 				end
 			end
+			updatePortalList()
+			rebuildSpellIDIndex()
 			regenerate()
 			_G["DBM_GUI_OptionsFrame"]:DisplayFrame(changeoptions.frame)
 		end)
@@ -1073,7 +1089,8 @@ local function creategui()
 	end
 	do
 		local function onchange_spell(field)
-			return function(self)
+			return function(self, userInput)
+				if userInput == false and field ~= "enabled" then return end
 				settings.spells[self.guikey] = settings.spells[self.guikey] or {}
 				if field == "spell" then
 					settings.spells[self.guikey][field] = self:GetNumber()
@@ -1097,9 +1114,8 @@ local function creategui()
 					if spellinfo == nil then
 						DBM:AddMsg("Illegal SpellID found. Please remove the Spell " ..
 							settings.spells[self.guikey].spell .. " from your DBM Options GUI (spelltimers)");
-					else
-						self:SetText(string.gsub(text, "%%spell", spellinfo))
 					end
+					self:SetText(text)
 				elseif field == "enabled" then
 					self:SetChecked(settings.spells[self.guikey].enabled)
 				else
@@ -1116,8 +1132,7 @@ local function creategui()
 		getadditionalid:SetWidth(15)
 		getadditionalid:SetHeight(15)
 
-		function createnewentry()
-			CurCount = CurCount + 1
+		local function createRow()
 			local spellid = auraarea:CreateEditBox(L.SpellID, "", 65)
 			spellid.myheight = 35
 			spellid.guikey = CurCount
@@ -1147,7 +1162,19 @@ local function creategui()
 			enableit:SetScript("OnShow", onshow_spell("enabled"))
 			enableit:SetScript("OnClick", onchange_spell("enabled"))
 			enableit:SetPoint("LEFT", cooldown, "RIGHT", 5, 0)
-			-- print(731)
+			return {spellid, bartext, cooldown, enableit}
+		end
+
+		function createnewentry()
+			CurCount = CurCount + 1
+			local row = rows[CurCount]
+			if row then
+				for _, control in ipairs(row) do control:Show() end
+			else
+				row = createRow()
+				rows[CurCount] = row
+			end
+			local spellid, bartext, cooldown = row[1], row[2], row[3]
 			getadditionalid:ClearAllPoints()
 			getadditionalid:SetPoint("RIGHT", spellid, "LEFT", -15, 0)
 			area.frame:SetHeight(area.frame:GetHeight() + 35)
@@ -1183,21 +1210,42 @@ do
 	function addDefaultOptions(t1, t2)
 		for i, v in pairs(t2) do
 			if t1[i] == nil then
-				t1[i] = v
-			elseif type(v) == "table" then
-				addDefaultOptions(v, t2[i])
+				if type(v) == "table" then
+					t1[i] = {}
+					addDefaultOptions(t1[i], v)
+				else
+					t1[i] = v
+				end
 			end
 		end
 	end
 
 	function clearAllSpellBars()
-		for k, _ in pairs(SpellBarIndex) do
-			SpellBars:CancelBar(k)
-			SpellBarIndex[k] = nil
+		for bar, text in pairs(SpellBarIndex) do
+			if not bar.dead and bar.id == text then
+				bar:Cancel()
+			end
+			SpellBarIndex[bar] = nil
 		end
 	end
 
-	local myportals = {}
+	local function isRaidCaster(name)
+		local unit = name and DBM:IsInRaid() and DBM:GetRaidUnitId(name)
+		return unit and unit ~= "none"
+	end
+
+	local function startSpellBar(v, spellid, fromplayer, toplayer)
+		local spellinfo, _, icon = GetSpellInfo(spellid)
+		local bartext = (v.bartext or default_bartext):gsub("%%(%a+)", {
+			spell = spellinfo or tostring(spellid),
+			player = fromplayer or UNKNOWN or "?",
+			target = toplayer or UNKNOWN or "?"
+		})
+		local bar = SpellBars:CreateBar(v.cooldown, bartext, icon, nil, true)
+		if bar then SpellBarIndex[bar] = bartext end
+		return bartext
+	end
+
 	local lastmsg = "";
 	local mainframe = CreateFrame("frame", "DBM_SpellTimers", UIParent)
 	local spellEvents = {
@@ -1219,15 +1267,17 @@ do
 			end)
 
 			hooksecurefunc(DBM, "ApplyProfile", function()
-				DBTST:ApplyProfile("DBMST")
+				DBTST:ApplyProfile("DBMST", true)
 			end)
 
 
-			hooksecurefunc(DBM, "CopyProfile", function(name)
-				DBTST:CopyProfile(name, "DBMST", true)
+			hooksecurefunc(DBM, "CopyProfile", function(_, name)
+				if name and DBM_AllSavedOptions[name] and name ~= DBM_UsedProfile then
+					DBTST:CopyProfile(name, "DBMST", true)
+				end
 			end)
-			hooksecurefunc(DBM, "DeleteProfile", function(name)
-				DBTST:DeleteProfile(name, "DBMST")
+			hooksecurefunc(DBM, "DeleteProfile", function()
+				DBTST:ApplyProfile("DBMST", true)
 			end)
 
 			DBM:RegisterOnGuiLoadCallback(creategui, 19)
@@ -1250,48 +1300,26 @@ do
 			SpellBars = DBTST
 
 
-			if UnitFactionGroup("player") == "Alliance" then
-				myportals = settings.portal_alliance
-			elseif UnitFactionGroup("player") == "Renegade" then
-				myportals = settings.portal_renegade
-			else
-				myportals = settings.portal_horde
-			end
-
 			for _, v in pairs(settings.spells) do
 				if v.enabled == nil then
 					v.enabled = true
 				end
 			end
 
+			updatePortalList()
 			rebuildSpellIDIndex()
 
 		elseif settings.enabled and event == "COMBAT_LOG_EVENT_UNFILTERED" and spellEvents[select(2, ...)] then
-			-- first some exeptions (we don't want to see any skill around the world)
-			if settings.only_from_raid and not DBM:IsInRaid() then return end
-			if not settings.active_in_pvp and (select(2, IsInInstance()) == "pvp") then return end
-
-			local fromplayer = select(4, ...)
-			local toplayer = select(7, ...) -- Added by Florin Patan
 			local spellid = select(9, ...)
-
-			-- now we filter if cast is from outside raidgrp (we don't want to see mass spam in Dalaran/...)
-			if settings.only_from_raid and not DBM:GetRaidUnitId(fromplayer) then return end
-
 			local guikey = SpellIDIndex[spellid]
-			local v = (guikey and settings.spells[guikey])
+			local v = guikey and settings.spells[guikey]
 			if v and v.enabled == true then
-				if v.spell ~= spellid then
-					print("DBM-SpellTimers Index mismatch error! " .. guikey .. " " .. spellid)
-				end
-
-				local spellinfo, _, icon = GetSpellInfo(spellid)
-				local bartext = v.bartext:gsub("%%spell", spellinfo):gsub("%%player", fromplayer):gsub("%%target", toplayer) -- Changed by Florin Patan
-				if (spellid == 34477 or spellid == 57934) and (fromplayer == toplayer) then
-					return
-				end
-				SpellBarIndex[bartext] = SpellBars:CreateBar(v.cooldown, bartext, icon, nil, true)
-
+				local fromplayer = select(4, ...)
+				local toplayer = select(7, ...)
+				if settings.only_from_raid and not isRaidCaster(fromplayer) then return end
+				if not settings.active_in_pvp and select(2, IsInInstance()) == "pvp" then return end
+				if (spellid == 34477 or spellid == 57934) and fromplayer == toplayer then return end
+				local bartext = startSpellBar(v, spellid, fromplayer, toplayer)
 				if settings.showlocal then
 					local msg = L.Local_CastMessage:format(bartext)
 					if not lastmsg or lastmsg ~= msg then
@@ -1303,20 +1331,14 @@ do
 
 		elseif settings.enabled and event == "COMBAT_LOG_EVENT_UNFILTERED" and settings.show_portal and
 			select(2, ...) == "SPELL_CREATE" then
-			if settings.only_from_raid and not DBM:IsInRaid() then return end
-
 			local fromplayer = select(4, ...)
 			local toplayer = select(7, ...) -- Added by Florin Patan
 			local spellid = select(9, ...)
 
-			if settings.only_from_raid and not DBM:GetRaidUnitId(fromplayer) then return end
-
 			for _, v in pairs(myportals) do
 				if v.spell == spellid then
-					local spellinfo, _, icon = GetSpellInfo(spellid)
-					local bartext = v.bartext:gsub("%%spell", spellinfo):gsub("%%player", fromplayer):gsub("%%target", toplayer) -- Changed by Florin Patan
-					SpellBarIndex[bartext] = SpellBars:CreateBar(v.cooldown, bartext, icon, nil, true)
-
+					if settings.only_from_raid and not isRaidCaster(fromplayer) then return end
+					local bartext = startSpellBar(v, spellid, fromplayer, toplayer)
 					if settings.showlocal then
 						DBM:AddMsg(L.Local_CastMessage:format(bartext))
 					end

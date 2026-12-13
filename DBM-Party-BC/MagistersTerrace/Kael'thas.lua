@@ -10,7 +10,7 @@ mod:SetModelID(22906)
 mod:RegisterCombat("combat")
 
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_START 36819",
+	"SPELL_CAST_START 36819 44224",
 	"SPELL_CAST_SUCCESS 44194 36819",
 	"SPELL_AURA_APPLIED 46165",
 	"SPELL_AURA_REMOVED 46165",
@@ -27,8 +27,8 @@ local specwarnPhoenix		= mod:NewSpecialWarningSwitch(44194, "-Healer", nil, nil,
 local timerPyroblast		= mod:NewCastTimer(4, 36819, nil, nil, nil, 4, nil, DBM_COMMON_L.INTERRUPT_ICON)
 local timerShockBarrior		= mod:NewNextTimer(60, 46165, nil, nil, nil, 4, nil, DBM_COMMON_L.INTERRUPT_ICON)
 local timerPhoenix			= mod:NewCDTimer(45, 44194, nil, nil, nil, 1)--45-70?
-local timerGravityLapse		= mod:NewBuffActiveTimer(35, 44194, nil, nil, nil, 6)
-local timerGravityLapseCD	= mod:NewNextTimer(13.5, 44194, nil, nil, nil, 6)
+local timerGravityLapse		= mod:NewBuffActiveTimer(35, 44224, nil, nil, nil, 6)
+local timerGravityLapseCD	= mod:NewNextTimer(13.5, 44224, nil, nil, nil, 6)
 
 mod.vb.interruptable = false
 -- mod:SetStage(0)

@@ -7,9 +7,10 @@ mod:RegisterCombat("combat")
 mod:SetUsedIcons(1, 2, 3, 4, 5, 6, 7, 8)
 
 mod:RegisterEvents(
-	"SPELL_CAST_START 30004 29973 305338 305329 305326 305331",
+	"SPELL_CAST_START 30004 29973 305338 305329 305326 305331 29969",
 	"SPELL_AURA_APPLIED 29991 29946 305328",
 	"SPELL_AURA_REMOVED 29991 305328",
+	"SPELL_PERIODIC_DAMAGE 29951",
 	"SPELL_SUMMON 29962 37051 37052 37053",
 	"UNIT_DIED"
 )
@@ -171,8 +172,8 @@ end
 
 do
 	local lastBlizzard = 0
-	function mod:SPELL_PERIODIC_DAMAGE(args)
-		if args:IsSpellID(29951) and args:IsPlayer() and GetTime() - lastBlizzard > 2 then
+	function mod:SPELL_PERIODIC_DAMAGE(_, _, _, destGUID, _, _, spellId)
+		if spellId == 29951 and destGUID == UnitGUID("player") and GetTime() - lastBlizzard > 2 then
 			specWarnBlizzard:Show()
 			lastBlizzard = GetTime()
 		end

@@ -172,7 +172,7 @@ function mod:SPELL_AURA_REMOVED(args)
 		if args:IsPlayer() then
 			yellMarkFade:Cancel()
 		end
-		if self.vb.MarkCount == (1 or 3 or 5 or 7 or 9) then
+		if self.vb.MarkCount <= 9 and self.vb.MarkCount % 2 == 1 then
 			timerguardianofthespiritCD:Start(args.destName)
 		end
 	elseif args:IsSpellID(319006) then

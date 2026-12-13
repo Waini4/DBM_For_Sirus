@@ -3,6 +3,7 @@
 ## Title-ruRU:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0Зул'Аман|r
 ## LoadOnDemand: 1
 ## Dependencies: DBM-Core
+## SavedVariables: DBMZulAman_AllSavedVars
 ## SavedVariablesPerCharacter: DBMZulAman_SavedVars, DBMZulAman_SavedStats
 ## X-DBM-Mod: 1
 ## X-DBM-Mod-Category: BC
