@@ -11,9 +11,9 @@ mod:RegisterCombat("combat", 22917)
 
 
 mod:RegisterEvents(
-	"SPELL_AURA_APPLIED 376251 376249",
+	"SPELL_AURA_APPLIED 376251 376249 376250",
 	"SPELL_AURA_APPLIED_DOSE 376251 376249 376285",
-	"SPELL_AURA_REMOVED 376250 376249 376285",
+	"SPELL_AURA_REMOVED 376250 376249 376285 376251",
 	"SPELL_CAST_START 376249",
 	"SPELL_CAST_SUCCESS 41126 40647",
 	"UNIT_DIED",
@@ -175,12 +175,12 @@ end
 
 function mod:SPELL_AURA_REMOVED(args)
 	local spellId = args.spellId
-	if spellId == 376250 or spellId == 41914 then
+	if args:IsSpellID(376250, 376251, 41914) then
 		timerParasite:Stop(args.destName)
 		if args:IsPlayer() then
-			yellParasiteFades:Cancel()
+			yellSoulFades:Cancel()
 		end
-		if self.Options.SetIconOnSoul then
+		if self.Options.SetIconOnSoulAdds then
 			self:RemoveIcon(args.destName)
 		end
 	elseif spellId == 376285 then

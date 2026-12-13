@@ -7,7 +7,7 @@ mod:SetCreatureID(36497)
 mod:RegisterCombat("combat")
 
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_START 68872",
+	"SPELL_CAST_START 68872 68950",
 	"SPELL_AURA_APPLIED 68839",
 	"UNIT_HEALTH boss1"
 )

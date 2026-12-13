@@ -81,9 +81,9 @@ local function currentFullDate()
 end
 
 DBM = {
-	Revision = parseCurseDate("2026" .. "09" .. "23" .. "23" .. "00" .. "00"),
+	Revision = parseCurseDate("2026" .. "12" .. "13" .. "10" .. "44" .. "10"),
 	DisplayVersion = GetAddOnMetadata(_addonname, "Version"), -- the string that is shown as version
-	ReleaseRevision = releaseDate(2026, 09, 23, 23, 00, 00) -- the date of the latest stable version that is available, optionally pass hours, minutes, and seconds for multiple releases in one day
+	ReleaseRevision = releaseDate(2026, 12, 13, 10, 44, 10) -- the date of the latest stable version that is available, optionally pass hours, minutes, and seconds for multiple releases in one day
 }
 
 local fakeBWVersion = 7558
@@ -1185,6 +1185,7 @@ do
 		SPELL_MISSED = true,
 		SPELL_ABSORBED = true,
 		SPELL_HEAL = true,
+		SPELL_PERIODIC_HEAL = true,
 		SPELL_ENERGIZE = true,
 		SPELL_PERIODIC_ENERGIZE = true,
 		SPELL_PERIODIC_MISSED = true,
@@ -1440,6 +1441,14 @@ do
 								local subTabs = self.AddOns[#self.AddOns].subTabs
 								for k, _ in ipairs(subTabs) do
 									self.AddOns[#self.AddOns].subTabs[k] = (subTabs[k]):trim()
+								end
+							end
+							local addon = self.AddOns[#self.AddOns]
+							if addon.zone[1] == CL.UNKNOWN then
+								if addon.type == "RAID" and #addon.mapId == 1 and addon.name ~= "" then
+									addon.zone = { addon.name }
+								elseif addon.type == "PARTY" and addon.subTabs then
+									addon.zone = CopyTable(addon.subTabs)
 								end
 							end
 							if GetAddOnMetadata(i, "X-DBM-Mod-LoadCID") then
@@ -1768,7 +1777,7 @@ function DBM:CopyProfile(name)
 		self:AddMsg(L.PROFILE_COPY_ERROR_SELF)
 		return
 	end
-	DBM_AllSavedOptions[usedProfile] = DBM_AllSavedOptions[name]
+	DBM_AllSavedOptions[usedProfile] = CopyTable(DBM_AllSavedOptions[name])
 	self:AddDefaultOptions(DBM_AllSavedOptions[usedProfile], self.DefaultOptions)
 	self.Options = DBM_AllSavedOptions[usedProfile]
 	-- rearrange position
@@ -1790,9 +1799,11 @@ function DBM:DeleteProfile(name)
 	end
 	--Delete
 	DBM_AllSavedOptions[name] = nil
-	usedProfile = "Default" --Restore to default
-	DBM_UsedProfile = usedProfile
-	self.Options = DBM_AllSavedOptions[usedProfile]
+	if usedProfile == name then
+		usedProfile = "Default"
+		DBM_UsedProfile = usedProfile
+		self.Options = DBM_AllSavedOptions[usedProfile]
+	end
 	if not self.Options then
 		-- the default profile got lost somehow (maybe WoW crashed and the saved variables file got corrupted)
 		self:CreateProfile("Default")
@@ -2549,7 +2560,7 @@ end
 function DBM:AddDefaultOptions(t1, t2)
 	for i, v in pairs(t2) do
 		if t1[i] == nil then
-			t1[i] = v
+			t1[i] = type(v) == "table" and CopyTable(v) or v
 		elseif type(v) == "table" and type(t1[i]) == "table" then
 			self:AddDefaultOptions(t1[i], v)
 		end
@@ -2557,6 +2568,14 @@ function DBM:AddDefaultOptions(t1, t2)
 end
 
 function DBM:LoadModOptions(modId, inCombat, first)
+	if modId == "DBM-WorldEvents" then
+		if not DBMWorldEvents_AllSavedVars and type(DBMWorldEvent_AllSavedVars) == "table" then
+			DBMWorldEvents_AllSavedVars = CopyTable(DBMWorldEvent_AllSavedVars)
+		end
+		if not DBMWorldEvents_SavedStats and type(DBMWorldEvent_SavedStats) == "table" then
+			DBMWorldEvents_SavedStats = CopyTable(DBMWorldEvent_SavedStats)
+		end
+	end
 	local oldSavedVarsName = modId:gsub("-", "") .. "_SavedVars"
 	local savedVarsName = modId:gsub("-", "") .. "_AllSavedVars"
 	local savedStatsName = modId:gsub("-", "") .. "_SavedStats"
@@ -2812,31 +2831,27 @@ function DBM:CopyAllModOption(modId, sourceName, sourceProfile)
 		self:AddMsg(L.MPROFILE_COPY_S_ERROR)
 		return
 	end
+	local profiles = _G[savedVarsName]
+	local source = profiles[sourceName]
 	for _, id in ipairs(self.ModLists[modId]) do
-		-- check source is exist
-		if not _G[savedVarsName][sourceName][id] then
+		if not source[id] or type(source[id][sourceProfile]) ~= "table" then
 			self:AddMsg(L.MPROFILE_COPY_S_ERROR)
 			return
 		end
-		if not _G[savedVarsName][sourceName][id][sourceProfile] then
-			self:AddMsg(L.MPROFILE_COPY_S_ERROR)
-			return
-		end
-		-- prevent nil table error
+	end
+	profiles[targetName] = profiles[targetName] or {}
+	for _, id in ipairs(self.ModLists[modId]) do
 		if not _G[savedVarsName][targetName][id] then _G[savedVarsName][targetName][id] = {} end
 		-- copy table
-		_G[savedVarsName][targetName][id][targetProfile] = {} --clear before copy
-		_G[savedVarsName][targetName][id][targetProfile] = _G[savedVarsName][sourceName][id][sourceProfile]
-		--check new option
 		local mod = self:GetModByName(id)
-		for option, optionValue in pairs(mod.Options) do
-			if _G[savedVarsName][targetName][id][targetProfile][option] == nil then
-				_G[savedVarsName][targetName][id][targetProfile][option] = optionValue
+		local settings = CopyTable(source[id][sourceProfile])
+		for option, value in pairs(mod.Options) do
+			if settings[option] == nil then
+				settings[option] = type(value) == "table" and CopyTable(value) or value
 			end
 		end
-		-- apply to options table
-		mod.Options = {}
-		mod.Options = _G[savedVarsName][targetName][id][targetProfile]
+		profiles[targetName][id][targetProfile] = settings
+		mod.Options = settings
 	end
 	if targetProfile > 0 then
 		_G[savedVarsName][targetName]["talent" .. targetProfile] = currentSpecName
@@ -2872,28 +2887,27 @@ function DBM:CopyAllModTypeOption(modId, sourceName, sourceProfile, Type)
 		self:AddMsg(L.MPROFILE_COPYS_S_ERROR)
 		return
 	end
+	local profiles = _G[savedVarsName]
+	local source = profiles[sourceName]
 	for _, id in ipairs(self.ModLists[modId]) do
-		-- check source is exist
-		if not _G[savedVarsName][sourceName][id] then
+		if not source[id] or type(source[id][sourceProfile]) ~= "table" then
 			self:AddMsg(L.MPROFILE_COPYS_S_ERROR)
 			return
 		end
-		if not _G[savedVarsName][sourceName][id][sourceProfile] then
-			self:AddMsg(L.MPROFILE_COPYS_S_ERROR)
-			return
-		end
-		-- prevent nil table error
+	end
+	profiles[targetName] = profiles[targetName] or {}
+	for _, id in ipairs(self.ModLists[modId]) do
 		if not _G[savedVarsName][targetName][id] then _G[savedVarsName][targetName][id] = {} end
 		-- copy table
-		for option, optionValue in pairs(_G[savedVarsName][sourceName][id][sourceProfile]) do
-			if option:find(Type) then
-				_G[savedVarsName][targetName][id][targetProfile][option] = optionValue
+		local mod = self:GetModByName(id)
+		local settings = CopyTable(profiles[targetName][id][targetProfile] or mod.Options)
+		for option, value in pairs(source[id][sourceProfile]) do
+			if type(option) == "string" and option:find(Type) then
+				settings[option] = type(value) == "table" and CopyTable(value) or value
 			end
 		end
-		-- apply to options table
-		local mod = self:GetModByName(id)
-		mod.Options = {}
-		mod.Options = _G[savedVarsName][targetName][id][targetProfile]
+		profiles[targetName][id][targetProfile] = settings
+		mod.Options = settings
 	end
 	if targetProfile > 0 then
 		_G[savedVarsName][targetName]["talent" .. targetProfile] = currentSpecName
@@ -2935,6 +2949,8 @@ function DBM:DeleteAllModOption(modId, name, profile)
 			return
 		end
 		-- delete
+	end
+	for _, id in ipairs(self.ModLists[modId]) do
 		_G[savedVarsName][name][id][profile] = nil
 	end
 	_G[savedVarsName][name]["talent" .. profile] = nil
@@ -3316,36 +3332,73 @@ do
 		end
 	end
 
-	local function SecondaryLoadCheck(self)
-		local zoneName = GetRealZoneText()
-		local mapID = GetCurrentMapAreaID() > 4 and GetCurrentMapAreaID() or
-			GetCurrentMapContinent() -- workaround to support world bosses mod loading
-		local _, instanceType, difficulty, _, instanceGroupSize = GetInstanceInfo()
+	local function readArea(self)
+		local instanceName, instanceType, difficulty, _, groupSize = GetInstanceInfo()
+		local zoneName = GetRealZoneText() or ""
+		local mapID = GetCurrentMapAreaID() or 0
+		if instanceType == "raid" or instanceType == "party" then
+			if zoneName == "" then zoneName = instanceName or "" end
+			local byName
+			for _, addon in ipairs(self.AddOns) do
+				if instanceName and instanceName ~= "" and instanceName ~= CL.UNKNOWN and checkEntry(addon.zone, instanceName) then
+					zoneName, byName = instanceName, addon
+					break
+				elseif not byName and zoneName ~= "" and zoneName ~= CL.UNKNOWN and checkEntry(addon.zone, zoneName) then
+					byName = addon
+				end
+			end
+			if byName and not checkEntry(byName.mapId, mapID) then
+				if #byName.mapId == 1 then
+					mapID = byName.mapId[1]
+				elseif C_Map and C_Map.GetAreaNameByID then
+					-- A multi-map pack can match by name before the client updates its current map ID.
+					for _, id in ipairs(byName.mapId) do
+						if C_Map.GetAreaNameByID(id) == zoneName then
+							mapID = id
+							break
+						end
+					end
+				end
+			end
+		elseif mapID <= 4 then
+			mapID = GetCurrentMapContinent() or mapID
+		end
+		return zoneName, mapID, instanceType, difficulty or 0, groupSize or 0
+	end
+
+	local function SecondaryLoadCheck(self, attempt)
+		if not WorldMapFrame or not WorldMapFrame:IsShown() then
+			SetMapToCurrentZone()
+		end
+		local zoneName, mapID, instanceType, difficulty, instanceGroupSize = readArea(self)
+		if not instanceType then return end
+		if WorldMapFrame and WorldMapFrame:IsShown() and instanceType == "none" then
+			mapID = LastInstanceType == "none" and LastInstanceMapID or 0
+		end
 		local currentDifficulty, currentDifficultyText = self:GetCurrentInstanceDifficulty()
-		if currentDifficulty and currentDifficulty ~= savedDifficulty then -- added currentDifficulty nil check to prevent this from overriding savedDifficulty when outside instance
+		if currentDifficulty and (currentDifficulty ~= savedDifficulty or currentDifficultyText ~= difficultyText) then
 			savedDifficulty, difficultyText = currentDifficulty, currentDifficultyText
 		end
 		self:Debug("Instance Check fired with mapID " .. mapID .. " and difficulty " .. difficulty, 2)
 		-- Auto Logging for entire zone if record only bosses is off
-		if not self.Options.RecordOnlyBosses then
-			if LastInstanceType == "raid" or LastInstanceType == "party" then
-				self:StartLogging(0, nil)
-			else
-				self:StopLogging()
-			end
-		end
-		if self.Options.FixCLEUOnCombatStart then
-			self:Schedule(0.5, CombatLogClearEntries)
-			DBM:Debug("Scheduled FixCLEU")
-		end
-		--These can still change even if mapID doesn't
+		local changed = LastInstanceMapID ~= mapID or LastInstanceZoneName ~= zoneName or LastInstanceType ~= instanceType
+		local difficultyChanged = difficultyIndex ~= difficulty
 		difficultyIndex = difficulty
 		LastGroupSize = instanceGroupSize
-		if LastInstanceMapID == mapID then
-			self:TransitionToDungeonBGM()
-			self:Debug("No action taken because mapID hasn't changed since last check", 2)
+		if not changed then
+			if instanceType == "party" or instanceType == "raid" or attempt <= 2 then
+				self:LoadModsOnDemand("zone", zoneName, mapID, attempt > 1)
+			end
+			if difficultyChanged and not self.Options.RecordOnlyBosses and (instanceType == "raid" or instanceType == "party") then
+				self:StartLogging(0, nil)
+			end
+			if attempt == 3 then self:TransitionToDungeonBGM() end
 			return
-		end --ID hasn't changed, don't waste cpu doing anything else (example situation, porting into garrosh stage 4 is a loading screen)
+		end
+		if LastInstanceMapID ~= mapID and LastInstanceMapID > 4 and mapID > 4 and LastInstanceZoneName ~= zoneName then
+			timerRequestInProgress = false
+			self:Unschedule(self.RequestTimers)
+		end
 		LastInstanceZoneName = zoneName
 		LastInstanceMapID = mapID
 		DBMScheduler:UpdateZone() --Also update zone in scheduler
@@ -3369,8 +3422,15 @@ do
 			end
 		end
 		-- LoadMod
-		self:LoadModsOnDemand("zone", zoneName)
-		self:LoadModsOnDemand("mapId", mapID)
+		self:LoadModsOnDemand("zone", zoneName, mapID)
+		if not self.Options.RecordOnlyBosses then
+			if instanceType == "raid" or instanceType == "party" then
+				self:StartLogging(0, nil)
+			else
+				self:StopLogging()
+			end
+		end
+		if attempt >= 3 then self:TransitionToDungeonBGM() end
 		if self.Options.ShowReminders then
 			self:CheckAvailableMods()
 		end
@@ -3383,15 +3443,18 @@ do
 		end
 	end
 
-	function DBM:ZONE_CHANGED_NEW_AREA()
-		SetMapToCurrentZone()
-		timerRequestInProgress = false
-		self:Debug("ZONE_CHANGED_NEW_AREA fired on zoneID: " .. GetCurrentMapAreaID())
+	function DBM:ScheduleZoneChecks()
 		self:Unschedule(SecondaryLoadCheck)
-		--SecondaryLoadCheck(self)
-		self:Schedule(1, SecondaryLoadCheck, self) --Now delayed by one second to work around an issue on 8.x where spec info isn't available yet on reloadui
+		self:Schedule(0.2, SecondaryLoadCheck, self, 1)
+		self:Schedule(1, SecondaryLoadCheck, self, 2)
+		self:Schedule(5, SecondaryLoadCheck, self, 3)
+		self:Schedule(12, SecondaryLoadCheck, self, 4)
+		self:Schedule(25, SecondaryLoadCheck, self, 5)
+	end
+
+	function DBM:ZONE_CHANGED_NEW_AREA()
+		self:ScheduleZoneChecks()
 		self:TransitionToDungeonBGM(false, true)
-		self:Schedule(5, SecondaryLoadCheck, self)
 		if self.Options.FixCLEUOnCombatStart then
 			self:Schedule(0.5, CombatLogClearEntries)
 			DBM:Debug("Scheduled FixCLEU")
@@ -3399,32 +3462,41 @@ do
 	end
 
 	function DBM:ZONE_CHANGED_INDOORS()
+		if WorldMapFrame and WorldMapFrame:IsShown() then return end
 		SetMapToCurrentZone()
-		self:Debug("Indoor/SubZone changed on zoneID: " .. GetCurrentMapAreaID() .. " and subZone: " .. GetSubZoneText())
+		local zoneName, mapID, instanceType = readArea(self)
+		if zoneName ~= LastInstanceZoneName or mapID ~= LastInstanceMapID or instanceType ~= LastInstanceType then
+			self:ScheduleZoneChecks()
+		end
 	end
 
 	DBM.ZONE_CHANGED = DBM.ZONE_CHANGED_INDOORS
 
-	function DBM:LoadModsOnDemand(checkTable, checkValue)
-		self:Debug("LoadModsOnDemand fired")
+	function DBM:LoadModsOnDemand(checkTable, checkValue, mapID, retry)
 		for _, v in ipairs(self.AddOns) do
 			local modTable = v[checkTable]
-			local _, _, _, enabled = GetAddOnInfo(v.modId)
-			--self:Debug(v.modId.." is "..enabled, 2)
-			if not IsAddOnLoaded(v.modId) and modTable and checkEntry(modTable, checkValue) then
-				if enabled then
-					self:LoadMod(v)
-				else
-					if self.Options.ShowReminders then
-						self:AddMsg(L.LOAD_MOD_DISABLED:format(v.name))
-					end
+			local match = modTable and checkValue and checkValue ~= "" and checkValue ~= CL.UNKNOWN and checkEntry(modTable, checkValue)
+			if (match or (mapID and mapID > 0 and v.mapId and checkEntry(v.mapId, mapID))) and not IsAddOnLoaded(v.modId) then
+				local _, _, _, enabled = GetAddOnInfo(v.modId)
+				if enabled and enabled ~= 0 then
+					self:LoadMod(v, false, retry)
+				elseif not retry and self.Options.ShowReminders then
+					self:AddMsg(L.LOAD_MOD_DISABLED:format(v.name))
 				end
 			end
 		end
 	end
 end
 
-function DBM:LoadMod(mod, force)
+local function finishTimerRecovery()
+	if not timerRequestInProgress then return end
+	timerRequestInProgress = false
+	if #inCombat == 0 and UnitAffectingCombat("player") then
+		DBM:INSTANCE_ENCOUNTER_ENGAGE_UNIT()
+	end
+end
+
+function DBM:LoadMod(mod, force, retry)
 	if type(mod) ~= "table" then
 		self:Debug("LoadMod failed because mod table not valid")
 		return false
@@ -3446,7 +3518,9 @@ function DBM:LoadMod(mod, force)
 	self:Debug("LoadAddOn should have fired for " .. mod.name, 2)
 	local loaded, reason = LoadAddOn(mod.modId)
 	if not loaded then
-		if reason then
+		if retry then
+			self:Debug("Retry failed for " .. mod.modId .. ": " .. tostring(reason))
+		elseif reason then
 			self:AddMsg(L.LOAD_MOD_ERROR:format(tostring(mod.name), tostring(_G[("ADDON_" .. reason) or ""])))
 		else
 			self:Debug("LoadAddOn failed and did not give reason")
@@ -3468,7 +3542,8 @@ function DBM:LoadMod(mod, force)
 				self:Schedule(7, self.RequestTimers, self, 1)
 				self:Schedule(10, self.RequestTimers, self, 2)
 				self:Schedule(13, self.RequestTimers, self, 3)
-				self:Schedule(15, function() timerRequestInProgress = false end)
+				self:Unschedule(finishTimerRecovery)
+				self:Schedule(15, finishTimerRecovery)
 				self:RAID_ROSTER_UPDATE(true)
 			end
 		end
@@ -3508,9 +3583,10 @@ do
 		local guid = UnitGUID(uId)
 		if guid and DBM:IsCreatureGUID(guid) then
 			local cId = DBM:GetCIDFromGUID(guid)
-			for bosscId, addon in pairs(loadcIds) do
+			local addon = loadcIds[cId]
+			if addon and not IsAddOnLoaded(addon) then
 				local _, _, _, enabled = GetAddOnInfo(addon)
-				if cId and bosscId and cId == bosscId and not IsAddOnLoaded(addon) and enabled ~= 0 then
+				if enabled and enabled ~= 0 then
 					for _, v in ipairs(DBM.AddOns) do
 						if v.modId == addon then
 							DBM:LoadMod(v, true)
@@ -4543,7 +4619,13 @@ do
 		timeLeft = tonumber(timeLeft or 0)
 		totalTime = tonumber(totalTime or 0)
 		if mod and timeLeft and timeLeft > 0 and totalTime and totalTime > 0 and id then
-			DBM:ReceiveTimerInfo(sender, mod, timeLeft, totalTime, id, paused and paused == "1" and true or false, ...)
+			if paused and paused ~= "0" and paused ~= "1" and select("#", ...) > 0 then
+				local args = { paused, ... }
+				local flag = tremove(args)
+				DBM:ReceiveTimerInfo(sender, mod, timeLeft, totalTime, id, flag == "1", unpack(args))
+			else
+				DBM:ReceiveTimerInfo(sender, mod, timeLeft, totalTime, id, paused == "1", ...)
+			end
 		end
 	end
 
@@ -5012,16 +5094,16 @@ do
 
 	local function isBossEngaged(cId)
 		-- note that this is designed to work with any number of bosses, but it might be sufficient to check the first 5 unit ids
-		local i = 1
-		repeat
+		for i = 1, 5 do
 			local bossUnitId = "boss" .. i
-			local bossGUID = not UnitIsDead(bossUnitId) and UnitGUID(bossUnitId) -- check for UnitIsVisible maybe?
-			local bossCId = bossGUID and DBM:GetCIDFromGUID(bossGUID)
-			if bossCId and (type(cId) == "number" and cId == bossCId or type(cId) == "table" and checkEntry(cId, bossCId)) then
-				return true
+			local guid = UnitGUID(bossUnitId)
+			if guid and not UnitIsDead(bossUnitId) then
+				local id = DBM:GetCIDFromGUID(guid)
+				if id and (id == cId or type(cId) == "table" and checkEntry(cId, id)) then
+					return true
+				end
 			end
-			i = i + 1
-		until not bossGUID
+		end
 	end
 
 	function DBM:INSTANCE_ENCOUNTER_ENGAGE_UNIT()
@@ -5954,6 +6036,8 @@ do
 			return true
 		end
 		--Timewalking Raid
+		if not instanceDifficultyBylevel[LastInstanceMapID] then return false end
+
 		if self.Options.LogTWRaids and savedDifficulty == "timewalker" and
 			(instanceDifficultyBylevel[LastInstanceMapID][2] == 3) then
 			return true
@@ -6180,6 +6264,7 @@ end
 
 function DBM:GetCurrentInstanceDifficulty()
 	local _, instanceType, difficulty, difficultyName, maxPlayers, dynamicDifficulty, isDynamicInstance = GetInstanceInfo()
+	difficultyName = difficultyName or L.UNKNOWN or CL.UNKNOWN
 	if instanceType == "none" then
 		self:Debug(difficultyName)
 		return difficulty == 1 and "worldboss", L.RAID_INFO_WORLD_BOSS .. " - ", difficulty, maxPlayers
@@ -6196,9 +6281,6 @@ function DBM:GetCurrentInstanceDifficulty()
 				-- code below (difficulty 3 and 4 in dynamic instances) prevents GetCurrentInstanceDifficulty() from breaking on servers that correctly assign difficulty 1-4 in dynamic instances.
 			elseif difficulty == 3 then -- 10 heroic, dynamic
 				return "heroic10", difficultyName .. " - ", difficulty, maxPlayers
-			elseif difficulty == 3 and difficultyName == "5 игроков (эпохал.)" then -- 10 heroic, dynamic
-				--print(difficulty, "mythic")
-				return "mythic", difficultyName .. " - ", difficulty, maxPlayers
 			elseif difficulty == 4 then -- 25 heroic, dynamic
 				return "heroic25", difficultyName .. " - ", difficulty, maxPlayers
 			end
@@ -6220,7 +6302,9 @@ function DBM:GetCurrentInstanceDifficulty()
 			end
 		end
 	elseif instanceType == "party" then -- 5 man Dungeons
-		if difficulty == 1 then
+		if difficulty == 3 then
+			return "mythic", difficultyName .. " - ", difficulty, maxPlayers
+		elseif difficulty == 1 then
 			return "normal5", difficultyName .. " - ", difficulty, maxPlayers
 		elseif difficulty == 2 then
 			-- check for Mythic instance (workaround using GetDungeonDifficulty since on Warmane all the usual APIs fail and return "heroic" difficulty)
@@ -6546,7 +6630,14 @@ DBM.UNIT_DESTROYED = DBM.UNIT_DIED
 ----------------------
 do
 	local requestedFrom = {}
-	local requestTime = 0
+	local recoveredMod, recoveredSender
+
+	local function canRecover(sender, mod)
+		local sent = requestedFrom[sender]
+		if not sent or GetTime() - sent >= 5 then return false end
+		if mod.id == "PvPGeneral" and UnitInBattleground("player") then return true end
+		return recoveredMod == mod and recoveredSender == sender and mod.inCombat
+	end
 
 	local function sort(v1, v2)
 		if v1.revision and not v2.revision then
@@ -6559,7 +6650,14 @@ do
 	end
 
 	function DBM:RequestTimers(requestNum)
-		local sortMe, clientUsed = {}, {}
+		if #inCombat > 0 and not UnitInBattleground("player") then return end
+		requestNum = requestNum or 1
+		local now = GetTime()
+		for name, sent in pairs(requestedFrom) do
+			if now - sent >= 5 then requestedFrom[name] = nil end
+		end
+		recoveredMod, recoveredSender = nil, nil
+		local sortMe = {}
 		for _, v in pairs(raid) do
 			tinsert(sortMe, v)
 		end
@@ -6570,60 +6668,56 @@ do
 		for _, v in ipairs(sortMe) do
 			-- If selectedClient player's realm is not same with your's, timer recovery by selectedClient not works at all.
 			-- SendAddonMessage target channel is "WHISPER" and target player is other realm, no msg sends at all. At same realm, message sending works fine. (Maybe bliz bug or SendAddonMessage function restriction?)
-			if v.revision then
-				if v.name ~= playerName and tonumber(v.revision) >= 6010 and UnitIsConnected(v.id) and (not UnitIsGhost(v.id)) and
-					(GetTime() - (clientUsed[v.name] or 0)) > 10 then
-					listNum = listNum + 1
-					if listNum == requestNum then
-						selectedClient = v
-						clientUsed[v.name] = GetTime()
-						break
-					end
+			if v.name ~= playerName and (tonumber(v.revision) or 0) >= 6010 and UnitIsConnected(v.id) and not UnitIsGhost(v.id) then
+				listNum = listNum + 1
+				if listNum == requestNum then
+					selectedClient = v
+					break
 				end
 			end
 		end
 		if not selectedClient then return end
 		self:Debug("Requesting timer recovery to " .. selectedClient.name)
-		requestedFrom[selectedClient.name] = true
-		requestTime = GetTime()
+		requestedFrom[selectedClient.name] = now
 		SendAddonMessage("DBMv4-RequestTimers", "", "WHISPER", selectedClient.name)
 	end
 
 	function DBM:ReceiveCombatInfo(sender, mod, time)
-		if DBM.Options.Enabled and requestedFrom[sender] and (GetTime() - requestTime) < 5 and #inCombat == 0 then
-			self:StartCombat(mod, time, "TIMER_RECOVERY")
-			--Recovery successful, someone sent info, abort other recovery requests
-			self:Unschedule(self.RequestTimers)
-			twipe(requestedFrom)
-		end
+		local sent = requestedFrom[sender]
+		if not DBM.Options.Enabled or not sent or GetTime() - sent >= 5 or #inCombat > 0 then return end
+		if mod.zones and not mod.zones[LastInstanceMapID] and not mod.zones[LastInstanceZoneName] then return end
+		self:StartCombat(mod, time, "TIMER_RECOVERY")
+		if not mod.inCombat then return end
+		self:Unschedule(self.RequestTimers)
+		timerRequestInProgress = false
+		twipe(requestedFrom)
+		requestedFrom[sender] = sent
+		recoveredMod, recoveredSender = mod, sender
 	end
 
 	function DBM:ReceiveTimerInfo(sender, mod, timeLeft, totalTime, id, paused, ...)
-		DBM:Debug(("Receiving Timer Info: %s %s %s %s from %s"):format(mod.id, timeLeft, totalTime, "123", sender), 3)
-		if requestedFrom[sender] and (GetTime() - requestTime) < 5 then
-			local lag = paused and 0 or select(3, GetNetStats()) / 1000
-			for _, v in ipairs(mod.timers) do
-				if v.id == id then
-					v:Start(totalTime, ...)
-					if paused then
-						v.paused = true
-					end
-					v:Update(totalTime - timeLeft + lag, totalTime, ...)
-				end
+		if not canRecover(sender, mod) then return end
+		local lag = paused and 0 or select(3, GetNetStats()) / 1000
+		for _, v in ipairs(mod.timers) do
+			if v.id == id then
+				v:Update(totalTime - timeLeft + lag, totalTime, ...)
+				if paused then v:Pause(...) end
+				return
 			end
 		end
 	end
 
 	function DBM:ReceiveVariableInfo(sender, mod, name, value)
-		if requestedFrom[sender] and (GetTime() - requestTime) < 5 then
+		if canRecover(sender, mod) then
 			if value == "true" then
 				mod.vb[name] = true
 			elseif value == "false" then
 				mod.vb[name] = false
 			else
 				mod.vb[name] = value
-				if name == "phase" then
-					mod:SetStage(value) --Fire stage callback for 3rd party mods when stage is recovered
+				if name == "phase" and type(value) == "number" and value > 0 then
+					-- Recovery reports an existing stage, not a new transition.
+					fireEvent("DBM_SetStage", mod, mod.id, value, mod.vb.stageTotality or 0)
 				end
 			end
 		end
@@ -6653,7 +6747,7 @@ do
 				local remaining = breakBar.timer
 				self:Debug("Sending Break timer to " .. target, 2)
 				SendAddonMessage("DBMv4-BTR3", remaining, "WHISPER", target)
-				SendAddonMessage("DBMv4-Pizza", ("%s\t%s\t%s"):format(remaining, L.TIMER_BREAK, tostring(true))) -- Backwards compatibility so old DBMs can receive break timers from this DBM
+				SendAddonMessage("DBMv4-Pizza", ("%s\t%s\t%s"):format(remaining, L.TIMER_BREAK, tostring(true)), "WHISPER", target) -- Backwards compatibility so old DBMs can receive break timers from this DBM
 			end
 			return
 		end
@@ -6698,19 +6792,11 @@ function DBM:SendTimerInfo(mod, target)
 		--Pass on any timer that has no type, or has one that isn't an ai timer
 		if not v.type or v.type and v.type ~= "ai" then
 			for _, uId in ipairs(v.startedTimers) do
-				local elapsed, totalTime, timeLeft
-				if select("#", string.split("\t", uId)) > 1 then
-					elapsed, totalTime = v:GetTime(select(2, string.split("\t", uId)))
-				else
-					elapsed, totalTime = v:GetTime()
-				end
-				timeLeft = totalTime - elapsed
-				if timeLeft > 0 and totalTime > 0 then
-					self:Debug(("Sending Timer Info: %s %s %s %s to %s"):format(mod.id, timeLeft, totalTime, uId,
-						v.paused and "1" or "0", target), 3)
-					SendAddonMessage("DBMv4-TimerInfo",
-						("%s\t%s\t%s\t%s\t%s"):format(mod.id, timeLeft, totalTime, uId, v.paused and "1" or "0"),
-						"WHISPER", target)
+				local bar = DBT:GetBar(uId)
+				if bar and bar.timer > 0 and bar.totalTime > 0 then
+					local extra = uId:sub(#v.id + 1)
+					local message = ("%s\t%s\t%s\t%s\t%s%s"):format(mod.id, bar.timer, bar.totalTime, v.id, bar.paused and "1" or "0", extra)
+					SendAddonMessage("DBMv4-TimerInfo", message, "WHISPER", target)
 				end
 			end
 		end
@@ -6719,15 +6805,20 @@ end
 
 function DBM:SendVariableInfo(mod, target)
 	for vname, v in pairs(mod.vb) do
-		local v2 = tostring(v)
-		if v2 then
-			SendAddonMessage("DBMv4-VarInfo", ("%s\t%s\t%s"):format(mod.id, vname, v2), "WHISPER", target)
+		local kind = type(v)
+		if vname ~= "phase" and (kind == "boolean" or kind == "number" or kind == "string") then
+			SendAddonMessage("DBMv4-VarInfo", ("%s\t%s\t%s"):format(mod.id, vname, tostring(v)), "WHISPER", target)
 		end
+	end
+	-- Send the stage after its counter so listeners see the recovered state.
+	if type(mod.vb.phase) == "number" then
+		SendAddonMessage("DBMv4-VarInfo", ("%s\tphase\t%s"):format(mod.id, mod.vb.phase), "WHISPER", target)
 	end
 end
 
 do
 	function DBM:PLAYER_ENTERING_WORLD()
+		self:ScheduleZoneChecks()
 		if self.Options.ShowReminders then
 			self:Schedule(25, function() if self.Options.SilentMode then self:AddMsg(L.SILENT_REMINDER) end end)
 			self:Schedule(30,
@@ -10949,7 +11040,7 @@ do
 	function timerPrototype:Time(...)
 		local id = self.id .. pformat((("\t%s"):rep(select("#", ...))), ...)
 		local bar = DBT:GetBar(id)
-		return bar.totalTime or 0
+		return bar and bar.totalTime or 0
 	end
 
 	function timerPrototype:IsStarted(...)

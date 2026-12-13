@@ -1,6 +1,5 @@
 ﻿local mod	= DBM:NewMod("Kologarn", "DBM-Ulduar")
 local L		= mod:GetLocalizedStrings()
-DBM_COMMON_L = {}
 local CL = DBM_COMMON_L
 local bband = bit.band
 mod:SetRevision("20210501000000")

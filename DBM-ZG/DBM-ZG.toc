@@ -5,7 +5,6 @@
 ## Title-esMX:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0Zul'Gurub|r
 ## Title-ptBR:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0Zul'Gurub|r
 ## Title-frFR:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0Zul'Gurub|r
-## Title-deDE:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0Zul'Gurub|r
 ## Title-zhCN:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0祖尔格拉布|r
 ## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0祖爾格拉布|r
 ## Title-koKR:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0줄구룹|r
@@ -25,7 +24,7 @@
 ## X-DBM-Mod-LoadZone: Zul'Gurub
 ## X-DBM-Mod-LoadZone-zhCN: 祖尔格拉布
 ## X-DBM-Mod-LoadZone-ruRU: Зул'Гуруб
-## X-Sirus-Update: https://github.com/Waini4/DBM_For_Sirus/tree/main/DBM-ZG
+## X-Sirus-Update: https://github.com/InnK-Addons/DBM_For_Sirus/tree/main/DBM-ZG
 
 localization.en.lua
 localization.de.lua

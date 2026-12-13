@@ -4,8 +4,8 @@
 ## Title-ruRU:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0Игровые события|r
 ## LoadOnDemand: 1
 ## Dependencies: DBM-Core
-## SavedVariables: DBMWorldEvent_AllSavedVars
-## SavedVariablesPerCharacter: DBMWorldEvent_SavedStats
+## SavedVariables: DBMWorldEvents_AllSavedVars, DBMWorldEvent_AllSavedVars
+## SavedVariablesPerCharacter: DBMWorldEvents_SavedStats, DBMWorldEvent_SavedStats
 ## X-DBM-Mod: 1
 ## X-DBM-Mod-Type: OTHER
 ## X-DBM-Mod-Category: WOTLK
@@ -20,7 +20,7 @@
 ## X-DBM-Mod-LoadZone: Blackrock Depths,Scarlet Monastery,Shadowfang Keep,The Slave Pens
 ## X-DBM-Mod-LoadZone-zhCN: 黑石深渊,血色修道院,影牙城堡,奴隶围栏
 ## X-DBM-Mod-LoadZone-ruRU: Глубины Черной горы,Монастырь Алого ордена,Крепость Темного Клыка,Узилище,Вершина Снеговика
-## X-Sirus-Update: https://github.com/Waini4/DBM_For_Sirus/tree/main/DBM-WorldEvents
+## X-Sirus-Update: https://github.com/InnK-Addons/DBM_For_Sirus/tree/main/DBM-WorldEvents
 
 localization.en.lua
 localization.cn.lua

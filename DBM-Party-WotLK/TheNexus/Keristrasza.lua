@@ -25,7 +25,7 @@ function mod:SPELL_CAST_SUCCESS(args)
 		warningChains:Show(args.destName)
 		timerChains:Start(args.destName)
 		timerChainsCD:Start()
-	elseif args.spellId == 8599 and args.souceGUID == 26723 then
+	elseif args.spellId == 8599 and args:GetSrcCreatureID() == 26723 then
 		warningEnrage:Show()
 	elseif args.spellId == 48179 then
 		warningNova:Show()

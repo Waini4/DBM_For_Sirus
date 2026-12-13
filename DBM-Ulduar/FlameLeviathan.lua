@@ -8,8 +8,8 @@ mod:SetCreatureID(33113)
 mod:RegisterCombat("combat", 33113)
 
 mod:RegisterEventsInCombat(
-	"SPELL_AURA_REMOVED 312690 312689 62396",
-	"SPELL_AURA_APPLIED 312689 312690 312336 62396 312339 312692 62475 312352 312705 62297",
+	"SPELL_AURA_REMOVED 312690 312689 62396 312336",
+	"SPELL_AURA_APPLIED 312689 312690 312336 62396 312339 312692 62475 312352 312705 62297 62374",
 	"SPELL_SUMMON 62907 312355 312363 312708 312716"
 )
 
@@ -35,9 +35,10 @@ local guids = {}
 local function buildGuidTable(self)
 	table.wipe(guids)
 	for uId in DBM:GetGroupMembers() do
-		local name, server = GetUnitName(uId, true)
-		local fullName = name .. (server and server ~= "" and ("-" .. server) or "")
-		guids[UnitGUID(uId.."pet") or "none"] = fullName
+		local guid = UnitGUID(uId == "player" and "pet" or uId.."pet")
+		if guid then
+			guids[guid] = GetUnitName(uId, true)
+		end
 	end
 end
 
@@ -80,11 +81,10 @@ function mod:SPELL_AURA_APPLIED(args)
 		timerSystemOverload:Start()
 		warnSystemOverload:Show()
 	elseif spellId == 62374 then	-- Pursued
-		local target = guids[args.destGUID]
+		local target = guids[args.destGUID] or args.destName
 		warnNextPursueSoon:Schedule(25)
-		timerPursued:Start(target)
-		pursueTargetWarn:Show(target)
 		if target then
+			timerPursued:Start(target)
 			pursueTargetWarn:Show(target)
 			if target == UnitName("player") then
 				pursueSpecWarn:Show()
@@ -97,7 +97,7 @@ end
 
 function mod:SPELL_AURA_REMOVED(args)
 	local spellId = args.spellId
-	if spellId == 312690 or spellId == 312689 or spellId == 62396 then
+	if spellId == 312690 or spellId == 312689 or spellId == 312336 or spellId == 62396 then
 		timerFlameVents:Stop()
 	end
 end

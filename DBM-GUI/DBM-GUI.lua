@@ -254,13 +254,17 @@ do
 	end
 
 	function DBM_GUI:ImportProfile(import)
-		local success, deserialized = LibSerialize:Deserialize(LibDeflate:DecompressDeflate(LibDeflate:DecodeForPrint(import)))
-		if not success then
+		local decoded = LibDeflate:DecodeForPrint(import)
+		local data = decoded and LibDeflate:DecompressDeflate(decoded)
+		local success, deserialized
+		if data then
+			success, deserialized = LibSerialize:Deserialize(data)
+		end
+		if not success or type(deserialized) ~= "table" then
 			DBM:AddMsg("Failed to deserialize")
 			return false
 		elseif popupFrame.importFunc then
-			popupFrame.importFunc(deserialized)
-			return true
+			return popupFrame.importFunc(deserialized) ~= false
 		end
 	end
 end
@@ -583,8 +587,8 @@ do
 			end
 
 			-- Start import/export
-			local fullname = DBM.Options.PerCharacterSettings and playerName.."-"..realmName or "Global"
 			local function actuallyImport(importTable)
+				local fullname = DBM.Options.PerCharacterSettings and playerName.."-"..realmName or "Global"
 				local profileID = playerLevel > 9 and DBM_UseDualProfile and GetSpecializationGroup() or 0
 				for _, id in ipairs(DBM.ModLists[addon.modId]) do
 					_G[addon.modId:gsub("-", "") .. "_AllSavedVars"][fullname][id][profileID] = importTable[id]
@@ -597,6 +601,7 @@ do
 			local test = importExportProfilesArea:CreateText(L.ImportExportInfo, nil, true)
 			test:SetPoint("TOPLEFT", 15, -10)
 			local exportProfile = importExportProfilesArea:CreateButton(L.ButtonExportProfile, 120, 20, function()
+				local fullname = DBM.Options.PerCharacterSettings and playerName.."-"..realmName or "Global"
 				local exportProfile = {}
 				local profileID = playerLevel > 9 and DBM_UseDualProfile and GetSpecializationGroup() or 0
 				for _, id in ipairs(DBM.ModLists[addon.modId]) do
@@ -609,13 +614,18 @@ do
 			local importProfile = importExportProfilesArea:CreateButton(L.ButtonImportProfile, 120, 20, function()
 				DBM_GUI:CreateImportProfile(function(importTable)
 					local errors = {}
-					for id, table in pairs(importTable) do
+					for _, id in ipairs(DBM.ModLists[addon.modId]) do
+						local options = importTable[id]
+						if type(options) ~= "table" then
+							DBM:AddMsg("Invalid DBM profile.")
+							return false
+						end
 						-- Check if sound packs are missing
-						for settingName, settingValue in pairs(table) do
-							local ending = settingName:sub(-6):lower()
+						for settingName, settingValue in pairs(options) do
+							local ending = type(settingName) == "string" and settingName:sub(-6):lower()
 							if ending == "cvoice" or ending == "wsound" then -- CVoice or SWSound (s is ignored so we only have to sub once)
 								if type(settingValue) == "string" and settingValue:lower() ~= "none" and not DBM:ValidateSound(settingValue, true, true) then
-									tinsert(errors, id .. "-" .. settingName)
+									tinsert(errors, {id, settingName})
 								end
 							end
 						end
@@ -627,7 +637,7 @@ do
 							popup.importFunc = function()
 								local modOptions = {}
 								for _, soundSetting in ipairs(errors) do
-									local modID, settingName = soundSetting:match("([^-]+)-([^-]+)")
+									local modID, settingName = soundSetting[1], soundSetting[2]
 									if not modOptions[modID] then
 										modOptions[modID] = DBM:GetModByName(modID).DefaultOptions
 									end

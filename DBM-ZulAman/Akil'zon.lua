@@ -9,7 +9,7 @@ mod:SetUsedIcons(1)
 mod:RegisterCombat("yell", L.YellPullAKil)
 
 mod:RegisterEventsInCombat(
-	"SPELL_CAST_SUCCESS 43621",
+	"SPELL_CAST_SUCCESS 43621 44008",
 	"SPELL_AURA_APPLIED 43648 44008",
 	"SPELL_AURA_REMOVED 43648"
 )

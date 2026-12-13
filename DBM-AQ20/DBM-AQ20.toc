@@ -10,7 +10,6 @@
 ## Title-zhTW:|cffffe00a<|r|cffff7d0aDBM|r|cffffe00a>|r |cff69ccf0安其拉廢墟|r
 ## LoadOnDemand: 1
 ## Dependencies: DBM-Core
-## Dependencies: DBM-Core
 ## SavedVariables: DBMAQ20_AllSavedVars
 ## SavedVariablesPerCharacter: DBMAQ20_SavedStats
 ## Version: 1.0.0
@@ -33,7 +32,7 @@
 ## X-DBM-Mod-LoadZone-zhCN: 安其拉废墟
 ## X-DBM-Mod-LoadZone-koKR: 안퀴라즈 폐허
 ## X-DBM-Mod-LoadZone-deDE: Nitram,Ruinen von Ahn'Qiraj
-## X-Sirus-Update: https://github.com/Waini4/DBM_For_Sirus/tree/main/DBM-AQ20
+## X-Sirus-Update: https://github.com/InnK-Addons/DBM_For_Sirus/tree/main/DBM-AQ20
 
 localization.en.lua
 localization.de.lua

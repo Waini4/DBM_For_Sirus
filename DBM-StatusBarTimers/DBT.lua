@@ -197,10 +197,11 @@ local UIParent = UIParent
 
 function DBT:AddDefaultOptions(t1, t2)
 	for i, v in pairs(t2) do
-		if t1[i] == nil then
-			t1[i] = v
-		elseif type(v) == "table" and type(t1[i]) == "table" then
+		if type(v) == "table" and (t1[i] == nil or type(t1[i]) == "table") then
+			t1[i] = t1[i] or {}
 			self:AddDefaultOptions(t1[i], v)
+		elseif t1[i] == nil then
+			t1[i] = v
 		end
 	end
 end
@@ -295,7 +296,7 @@ do
 	local mt = {__index = barPrototype}
 
 	function DBT:CreateBar(timer, id, icon, huge, small, color, isDummy, colorType, inlineIcon, keep, fade, countdown, countdownMax)
-		if (not timer or type(timer) == "string" or timer <= 0) or (self.numBars >= 15 and not isDummy) then
+		if type(timer) ~= "number" or timer <= 0 then
 			return
 		end
 		-- Most efficient place to block it, nil colorType instead of checking option every update
@@ -319,11 +320,13 @@ do
 			newBar:SetText(id)
 			newBar:SetIcon(icon)
 		else -- Create a new bar
+			if self.numBars >= 15 and not isDummy then return end
 			newBar = next(unusedBarObjects)
 			if newBar then
 				newBar.lastUpdate = GetTime()
 				unusedBarObjects[newBar] = nil
 				newBar.dead = nil -- Resurrected it :)
+				newBar.paused = nil
 				newBar.id = id
 				newBar.timer = timer
 				newBar.totalTime = timer
@@ -483,7 +486,9 @@ do
 		if not DBT_AllPersistentOptions[name] then
 			DBT_AllPersistentOptions[name] = {}
 		end
-		DBT_AllPersistentOptions[DBM_UsedProfile][id] = DBT_AllPersistentOptions[name][id] or {}
+		local copy = {}
+		self:AddDefaultOptions(copy, DBT_AllPersistentOptions[name][id] or {})
+		DBT_AllPersistentOptions[DBM_UsedProfile][id] = copy
 		self:AddDefaultOptions(DBT_AllPersistentOptions[DBM_UsedProfile][id], self.DefaultOptions)
 		self.Options = DBT_AllPersistentOptions[DBM_UsedProfile][id]
 		self:Rearrange()
@@ -636,8 +641,9 @@ end
 function DBT:UpdateBar(id, elapsed, totalTime)
 	for bar in self:GetBarIterator() do
 		if id == bar.id then
+			elapsed = elapsed or bar.totalTime - bar.timer
 			bar:SetTimer(totalTime or bar.totalTime)
-			bar:SetElapsed(elapsed or self.totalTime - self.timer)
+			if not bar.dead then bar:SetElapsed(elapsed) end
 			return true
 		end
 	end
@@ -648,20 +654,20 @@ function DBT:SetAnnounceHook(f)
 	self.announceHook = f
 end
 
+local function shorterFirst(x, y)
+	return x.timer < y.timer
+end
+
+local function longerFirst(x, y)
+	return x.timer > y.timer
+end
+
 function DBT:UpdateBars(sortBars)
+	if sortBars and self.Options.HugeSort ~= "None" then
+		tsort(largeBars, self.Options.HugeSort == "Invert" and shorterFirst or longerFirst)
+	end
 	if sortBars and self.Options.Sort ~= "None" then
-		tsort(largeBars, function(x, y)
-			if self.Options.HugeSort == "Invert" then
-				return x.timer < y.timer
-			end
-			return x.timer > y.timer
-		end)
-		tsort(smallBars, function(x, y)
-			if self.Options.Sort == "Invert" then
-				return x.timer < y.timer
-			end
-			return x.timer > y.timer
-		end)
+		tsort(smallBars, self.Options.Sort == "Invert" and shorterFirst or longerFirst)
 	end
 	for i, bar in ipairs(largeBars) do
 		bar.frame:ClearAllPoints()
@@ -867,7 +873,11 @@ function barPrototype:Update(elapsed)
 				bar:SetValue(timerValue/totaltimeValue)
 			end
 		end
-		timer:SetText(stringFromTimer(timerValue))
+		local timerText = stringFromTimer(timerValue)
+		if self.timerText ~= timerText then
+			timer:SetText(timerText)
+			self.timerText = timerText
+		end
 	end
 	if isFadingIn and isFadingIn < 0.5 and currentStyle ~= "NoAnim" then
 		self.fadingIn = isFadingIn + elapsed
@@ -965,6 +975,7 @@ function barPrototype:RemoveFromList()
 end
 
 function barPrototype:Cancel()
+	if self.dead then return end
 	self.frame:Hide()
 	self:RemoveFromList()
 	DBT.bars[self] = nil

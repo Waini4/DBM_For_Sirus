@@ -81,7 +81,7 @@ L.Lowest							= "Наименьший таймер наверху"
 
 L.TranslationByPrefix		= "Retail backport by "
 L.TranslationBy				= "Barsoom, Bunny67, Zidras. Fixes for sirus Stekolnyu Waini fxpw"
-L.Website					= "Discord для обсуждения: |cFF73C2FBhttps://discord.gg/addonsforsirus|r"
+L.Website					= "Discord для обсуждения: |cFF73C2FBhttps://discord.gg/innk|r"
 L.WebsiteButton				= "Форумы"
 
 L.OTabBosses				= "Боссы"

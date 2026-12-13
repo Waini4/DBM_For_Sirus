@@ -1,6 +1,6 @@
 local _, private = ...
 
-local twipe, tremove = table.wipe, table.remove
+local twipe = table.wipe
 local floor = math.floor
 local GetTime = GetTime
 local pairs, next = pairs, next
@@ -26,6 +26,7 @@ do
 		local t = tableCache
 		if t then
 			tableCache = t.next
+			t.next = nil
 			numChachedTables = numChachedTables - 1
 		end
 		return t
@@ -37,7 +38,7 @@ do
 	-- this is just to re-use all the tables of the small tasks that are scheduled all the time (like the wipe detection)
 	-- note that the cache does not use weak references anywhere for performance reasons, so a cached table will never be deleted by the garbage collector
 	function pushCachedTable(t)
-		if numChachedTables < 8 and #t <= 4 then
+		if numChachedTables < 8 and t.n <= 4 then
 			twipe(t)
 			t.next = tableCache
 			tableCache = t
@@ -112,27 +113,32 @@ do
 	-- note that this function is comparatively slow by design as it has to check all tasks and allows partial matches
 	function removeAllMatching(f, mod, ...)
 		-- remove all elements that match the signature, this destroyes the heap and leaves a normal array
-		local v, match
-		local foundMatch = false
-		for i = #heap, 1, -1 do -- iterate backwards over the array to allow usage of table.remove
-			v = heap[i]
-			if (not f or v.func == f) and (not mod or v.mod == mod) then
-				match = true
-				for j = 1, select("#", ...) do
+		local kept, argc = 0, select("#", ...)
+		for i = 1, firstFree - 1 do
+			local v = heap[i]
+			local match = (not f or v.func == f) and (not mod or v.mod == mod)
+			if match then
+				for j = 1, argc do
 					if select(j, ...) ~= v[j] then
 						match = false
 						break
 					end
 				end
-				if match then
-					tremove(heap, i)
-					firstFree = firstFree - 1
-					foundMatch = true
+			end
+			if match then
+				pushCachedTable(v)
+			else
+				kept = kept + 1
+				if kept ~= i then
+					heap[kept] = v
 				end
 			end
 		end
-		-- rebuild the heap from the array in O(n)
-		if foundMatch then
+		if kept + 1 ~= firstFree then
+			for i = kept + 1, firstFree - 1 do
+				heap[i] = nil
+			end
+			firstFree = kept + 1
 			for i = floor((firstFree - 1) / 2), 1, -1 do
 				siftDown(i)
 			end
@@ -264,7 +270,7 @@ end
 local function unschedule(f, mod, ...)
 	if not f and not mod then
 		--Dangerous to use, should only ever happen with a force disable
-		removeAllMatching()
+		return removeAllMatching()
 	end
 	return removeAllMatching(f, mod, ...)
 end

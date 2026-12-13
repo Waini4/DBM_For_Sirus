@@ -157,10 +157,11 @@ largeBarsAnchorST:Show()
 
 function DBTST:AddDefaultOptions(t1, t2)
 	for i, v in pairs(t2) do
-		if t1[i] == nil then
-			t1[i] = v
-		elseif type(v) == "table" and type(t1[i]) == "table" then
+		if type(v) == "table" and (t1[i] == nil or type(t1[i]) == "table") then
+			t1[i] = t1[i] or {}
 			self:AddDefaultOptions(t1[i], v)
+		elseif t1[i] == nil then
+			t1[i] = v
 		end
 	end
 end
@@ -256,7 +257,7 @@ do
 
 	function DBTST:CreateBar(timer, id, icon, huge, small, color, isDummy, colorType, inlineIcon, keep, fade, countdown,
 	                         countdownMax)
-		if (not timer or type(timer) == "string" or timer <= 0) or (self.numBars >= 15 and not isDummy) then
+		if type(timer) ~= "number" or timer <= 0 then
 			return
 		end
 		-- Most efficient place to block it, nil colorType instead of checking option every update
@@ -280,11 +281,13 @@ do
 			newBar:SetText(id)
 			newBar:SetIcon(icon)
 		else -- Create a new bar
+			if self.numBars >= 15 and not isDummy then return end
 			newBar = next(unusedBarObjectsST)
 			if newBar then
 				newBar.lastUpdate = GetTime()
 				unusedBarObjectsST[newBar] = nil
 				newBar.dead = nil -- Resurrected it :)
+				newBar.paused = nil
 				newBar.id = id
 				newBar.timer = timer
 				newBar.totalTime = timer
@@ -418,6 +421,11 @@ do
 			DBT_AllPersistentOptions = {}
 		end
 		local DBM_UsedProfile = DBM_UsedProfile or "Default"
+		if id == "DBMST" then
+			local profile = DBT_AllPersistentOptions[DBM_UsedProfile] or {}
+			DBT_AllPersistentOptions[DBM_UsedProfile] = profile
+			profile[id] = profile[id] or {}
+		end
 		if not id or not DBT_AllPersistentOptions[DBM_UsedProfile] or not DBT_AllPersistentOptions[DBM_UsedProfile][id] then
 			DBM:AddMsg(DBM_CORE_L.PROFILE_APPLY_ERROR:format(id or DBM_CORE_L.UNKNOWN))
 			return
@@ -450,7 +458,9 @@ do
 		if not DBT_AllPersistentOptions[name] then
 			DBT_AllPersistentOptions[name] = {}
 		end
-		DBT_AllPersistentOptions[DBM_UsedProfile][id] = DBT_AllPersistentOptions[name][id] or {}
+		local copy = {}
+		self:AddDefaultOptions(copy, DBT_AllPersistentOptions[name][id] or {})
+		DBT_AllPersistentOptions[DBM_UsedProfile][id] = copy
 		self:AddDefaultOptions(DBT_AllPersistentOptions[DBM_UsedProfile][id], self.DefaultOptions)
 		self.Options = DBT_AllPersistentOptions[DBM_UsedProfile][id]
 		self:Rearrange()
@@ -591,8 +601,9 @@ end
 function DBTST:UpdateBar(id, elapsed, totalTime)
 	for bar in self:GetBarIterator() do
 		if id == bar.id then
+			elapsed = elapsed or bar.totalTime - bar.timer
 			bar:SetTimer(totalTime or bar.totalTime)
-			bar:SetElapsed(elapsed or self.totalTime - self.timer)
+			if not bar.dead then bar:SetElapsed(elapsed) end
 			return true
 		end
 	end
@@ -603,20 +614,20 @@ function DBTST:SetAnnounceHook(f)
 	self.announceHook = f
 end
 
+local function shorterFirst(x, y)
+	return x.timer < y.timer
+end
+
+local function longerFirst(x, y)
+	return x.timer > y.timer
+end
+
 function DBTST:UpdateBars(sortBars)
+	if sortBars and self.Options.HugeSort ~= "None" then
+		tsort(largeBarsST, self.Options.HugeSort == "Invert" and shorterFirst or longerFirst)
+	end
 	if sortBars and self.Options.Sort ~= "None" then
-		tsort(largeBarsST, function(x, y)
-			if self.Options.HugeSort == "Invert" then
-				return x.timer < y.timer
-			end
-			return x.timer > y.timer
-		end)
-		tsort(smallBarsST, function(x, y)
-			if self.Options.Sort == "Invert" then
-				return x.timer < y.timer
-			end
-			return x.timer > y.timer
-		end)
+		tsort(smallBarsST, self.Options.Sort == "Invert" and shorterFirst or longerFirst)
 	end
 	for i, bar in ipairs(largeBarsST) do
 		bar.frame:ClearAllPoints()
@@ -832,7 +843,11 @@ function barPrototypeST:Update(elapsed)
 				bar:SetValue(timerValue / totaltimeValue)
 			end
 		end
-		timer:SetText(stringFromTimer(timerValue))
+		local timerText = stringFromTimer(timerValue)
+		if self.timerText ~= timerText then
+			timer:SetText(timerText)
+			self.timerText = timerText
+		end
 	end
 	if isFadingIn and isFadingIn < 0.5 and currentStyle ~= "NoAnim" then
 		self.fadingIn = isFadingIn + elapsed
@@ -934,6 +949,7 @@ function barPrototypeST:RemoveFromList()
 end
 
 function barPrototypeST:Cancel()
+	if self.dead then return end
 	self.frame:Hide()
 	self:RemoveFromList()
 	DBTST.bars[self] = nil
