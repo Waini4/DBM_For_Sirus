@@ -169,6 +169,7 @@ globals = {
 	"AnimationsToggle_STARTNUMBERS",
 	"TimerTracker",
 	"TimerTracker_OnEvent",
+	"C_Map",
 	"C_Talent",
 	"C_GlobalStorage",
 	"TimerFrame",

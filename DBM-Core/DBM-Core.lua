@@ -3351,6 +3351,7 @@ do
 				if #byName.mapId == 1 then
 					mapID = byName.mapId[1]
 				elseif C_Map and C_Map.GetAreaNameByID then
+					-- A multi-map pack can match by name before the client updates its current map ID.
 					for _, id in ipairs(byName.mapId) do
 						if C_Map.GetAreaNameByID(id) == zoneName then
 							mapID = id
